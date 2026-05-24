@@ -23,12 +23,11 @@ async def adaptive_strategy(
             result = await fetch_one(session, url, timeout)
             success = result.status in (200, 201) and not result.error and not result.timeout
             await controller.record_result(url, success, result.elapsed_ms, max_concurrent)
-
+            
             return result
         
         finally:
             sem.release()
 
     tasks = [fetch_with_adaptive(u) for u in urls]
-
     return await asyncio.gather(*tasks)
