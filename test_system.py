@@ -55,65 +55,69 @@ async def run_scenario(
     scenario_name, emulator_configs, calls_per_url, experiment_repeats, strategies,
     max_concurrent=3, timeout_sec=5.0, gateway_port=8000
 ):
-    runners = []
-    for delay, error_rate, port in emulator_configs:
-        runner = await emulator_app(delay, error_rate, port)
-        runners.append(runner)
+    
+    try:
+        runners = []
+        for delay, error_rate, port in emulator_configs:
+            runner = await emulator_app(delay, error_rate, port)
+            runners.append(runner)
 
-    await asyncio.sleep(0.5)
+        await asyncio.sleep(0.5)
 
-    urls = [f"http://localhost:{port}/api/{i}" for i, (_, _, port) in enumerate(emulator_configs)]
+        urls = [f"http://localhost:{port}/api/{i}" for i, (_, _, port) in enumerate(emulator_configs)]
 
-    records = []
-    for strategy in strategies:
-        for exp_rep in range(experiment_repeats):
-            total_time, summary, adaptive_stats, results = await call_gateway(
-                urls, strategy, calls_per_url,
-                max_concurrent=max_concurrent,
-                timeout_sec=timeout_sec,
-                gateway_port=gateway_port
-            )
+        records = []
+        for strategy in strategies:
+            for exp_rep in range(experiment_repeats):
+                total_time, summary, adaptive_stats, results = await call_gateway(
+                    urls, strategy, calls_per_url,
+                    max_concurrent=max_concurrent,
+                    timeout_sec=timeout_sec,
+                    gateway_port=gateway_port
+                )
 
-            url_metrics = defaultdict(lambda: {"success": 0, "failed": 0, "timeout": 0, "elapsed_sum": 0.0, "count": 0})
-            for r in results:
-                url = r["url"]
-                url_metrics[url]["count"] += 1
-                url_metrics[url]["elapsed_sum"] += r["elapsed_ms"]
-                if r.get("timeout"):
-                    url_metrics[url]["timeout"] += 1
-                elif r.get("status") in (200, 201) and not r.get("error"):
-                    url_metrics[url]["success"] += 1
-                else:
-                    url_metrics[url]["failed"] += 1
+                url_metrics = defaultdict(lambda: {"success": 0, "failed": 0, "timeout": 0, "elapsed_sum": 0.0, "count": 0})
+                for r in results:
+                    url = r["url"]
+                    url_metrics[url]["count"] += 1
+                    url_metrics[url]["elapsed_sum"] += r["elapsed_ms"]
+                    if r.get("timeout"):
+                        url_metrics[url]["timeout"] += 1
+                    elif r.get("status") in (200, 201) and not r.get("error"):
+                        url_metrics[url]["success"] += 1
+                    else:
+                        url_metrics[url]["failed"] += 1
 
-            for url in urls:
-                metrics = url_metrics[url]
-                avg_elapsed = metrics["elapsed_sum"] / metrics["count"] if metrics["count"] > 0 else 0.0
-                row = {
-                    "scenario": scenario_name,
-                    "strategy": strategy,
-                    "experiment_repeat": exp_rep,
-                    "url": url,
-                    "total_time_ms": total_time,
-                    "url_success_count": metrics["success"],
-                    "url_failed_count": metrics["failed"],
-                    "url_timeout_count": metrics["timeout"],
-                    "url_avg_elapsed_ms": round(avg_elapsed, 2),
-                }
+                for url in urls:
+                    metrics = url_metrics[url]
+                    avg_elapsed = metrics["elapsed_sum"] / metrics["count"] if metrics["count"] > 0 else 0.0
+                    row = {
+                        "scenario": scenario_name,
+                        "strategy": strategy,
+                        "experiment_repeat": exp_rep,
+                        "url": url,
+                        "total_time_ms": total_time,
+                        "url_success_count": metrics["success"],
+                        "url_failed_count": metrics["failed"],
+                        "url_timeout_count": metrics["timeout"],
+                        "url_avg_elapsed_ms": round(avg_elapsed, 2),
+                    }
 
-                if strategy == "adaptive" and adaptive_stats:
-                    stats = adaptive_stats.get(url, {})
-                    row["adaptive_concurrency"] = stats.get("adjusted_concurrency")
+                    if strategy == "adaptive" and adaptive_stats:
+                        stats = adaptive_stats.get(url, {})
+                        row["adaptive_concurrency"] = stats.get("adjusted_concurrency")
 
-                else:
-                    row["adaptive_concurrency"] = None
+                    else:
+                        row["adaptive_concurrency"] = None
 
-                records.append(row)
+                    records.append(row)
+    
+    finally:
 
-    for r in runners:
-        await r.cleanup()
+        for r in runners:
+            await r.cleanup()
 
-    return pd.DataFrame(records)
+        return pd.DataFrame(records)
 
 async def run_gateway(port=8000):
     config = uvicorn.Config(app, host="0.0.0.0", port=port, log_level="warning")
@@ -135,9 +139,9 @@ def cli():
 @click.option("--output", default="./report", help="Output directory (CSV file)")
 def test(scenario, calls_per_url, experiment_repeats, max_concurrent, timeout_sec, output):
     scenarios = {
-        "A": [(0.1, 0.0, 9001), (0.1, 0.0, 9002), (0.1, 0.0, 9003)],
-        "B": [(0.1, 0.0, 9001), (0.1, 0.0, 9002), (4.0, 0.0, 9003)],
-        "C": [(0.1, 0.0, 9001), (0.1, 0.0, 9002), (0.5, 0.4, 9003)],
+        "A": [(0.1, 0.0, 16001), (0.1, 0.0, 16002), (0.1, 0.0, 16003)],
+        "B": [(0.1, 0.0, 16001), (0.1, 0.0, 16002), (4.0, 0.0, 16003)],
+        "C": [(0.1, 0.0, 16001), (0.1, 0.0, 16002), (0.5, 0.4, 16003)],
     }
 
     if scenario.lower() == "all":
