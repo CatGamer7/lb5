@@ -13,9 +13,12 @@ from collections import defaultdict
 
 async def emulator_app(delay_sec: float, error_rate: float, port: int):
     async def handle(request):
-        await asyncio.sleep(delay_sec)
+        random_delay = random.random() * 2 - 1 + delay_sec
+        await asyncio.sleep(max(0.1, random_delay))
+
         if random.random() < error_rate:
             return web.Response(status=500, text="Simulated error")
+        
         return web.json_response({"message": "ok", "path": request.path})
 
     app = web.Application()
@@ -101,13 +104,9 @@ async def run_scenario(
                 if strategy == "adaptive" and adaptive_stats:
                     stats = adaptive_stats.get(url, {})
                     row["adaptive_concurrency"] = stats.get("adjusted_concurrency")
-                    row["url_success_rate"] = stats.get("success_rate")
-                    row["url_avg_ms"] = stats.get("avg_ms")
 
                 else:
                     row["adaptive_concurrency"] = None
-                    row["url_success_rate"] = None
-                    row["url_avg_ms"] = None
 
                 records.append(row)
 
@@ -172,3 +171,5 @@ def test(scenario, calls_per_url, experiment_repeats, max_concurrent, timeout_se
 
     asyncio.run(runner())
     
+if __name__ == "__main__":
+    cli()
