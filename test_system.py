@@ -115,7 +115,11 @@ async def run_scenario(
     finally:
 
         for r in runners:
-            await r.cleanup()
+            try:
+                await r.cleanup()
+
+            except Exception:
+                pass
 
         return pd.DataFrame(records)
 
